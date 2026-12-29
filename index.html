@@ -1,2 +1,423 @@
-(h1)Andy tank vid(h1)/
-(p)All tanks(/p)
+ 
+
+<!doctype html>
+
+<html lang="en">
+
+<meta charset="utf-8">
+
+<meta name="viewport" content="width=device-width,initial-scale=1">
+
+<title>Andy Tank Vid</title>
+
+<style>
+
+*{box-sizing:border-box}
+
+body{background:#101a19;color:#eef5e8;font:16px system-ui;text-align:center;margin:0;padding:12px}
+
+main{max-width:720px;margin:auto}
+
+canvas{width:100%;background:#34483a;border:2px solid #829575;border-radius:12px;display:block;touch-action:none}
+
+button{background:#405e48;color:white;border:1px solid #9bb394;border-radius:10px;padding:14px;margin:4px;font:bold 16px system-ui;touch-action:none}
+
+button:disabled{opacity:.4}
+
+#shop{background:#26372e;padding:12px;border-radius:12px}
+
+h1,p{margin:8px}
+
+#status{padding:10px;font-weight:bold}
+
+</style>
+
+<main>
+
+<h1>Andy Tank Vid</h1>
+
+<p>All tanks</p>
+
+<h2>Andy Tank Battle</h2>
+
+<div id="status"></div>
+
+<canvas id="field" width="640" height="400"></canvas>
+
+<div id="controls">
+
+<button id="left">◀ Left</button>
+
+<button id="fire">Fire</button>
+
+<button id="right">Right ▶</button>
+
+</div>
+
+<div id="shop" hidden></div>
+
+<button id="restart">Restart game</button>
+
+<p>Destroy the enemy base! Use touch buttons or arrow keys and space.</p>
+
+</main>
+
+<script>
+
+const c=document.getElementById('field'),
+
+g=c.getContext('2d'),
+
+status=document.getElementById('status'),
+
+shop=document.getElementById('shop');
+
+let x,shots,enemies,coins,level,hp,maxHp,damage,reload,speed,base,baseMax,cool,spawn,state,last=0,keys={};
+
+function start(){
+
+coins=0;
+
+level=1;
+
+maxHp=3;
+
+damage=20;
+
+reload=3;
+
+speed=250;
+
+round()
+
+}
+
+function round(){
+
+x=320;
+
+shots=[];
+
+enemies=[];
+
+hp=maxHp;
+
+baseMax=100+(level-1)*40;
+
+base=baseMax;
+
+cool=0;
+
+spawn=1;
+
+state='play';
+
+keys={};
+
+shop.hidden=true
+
+}
+
+function tank(x,y,color,enemy=false){
+
+g.fillStyle='#17221b';
+
+g.fillRect(x-19,y-16,9,32);
+
+g.fillRect(x+10,y-16,9,32);
+
+g.fillStyle=color;
+
+g.fillRect(x-12,y-16,24,32);
+
+g.fillStyle='#b5bfa0';
+
+g.fillRect(x-7,y-7,14,14);
+
+g.fillRect(x-3,enemy?y:y-27,6,27)
+
+}
+
+function upgrades(){
+
+shop.hidden=false;
+
+shop.innerHTML='<h2>VICTORY! Upgrade shop</h2><p>Coins: '+coins+'</p>';
+
+for(const [name,cost,fn] of [
+
+['Extra armor (+2 lives)',30,()=>maxHp+=2],
+
+['Extra damage (+20)',30,()=>damage+=20],
+
+['Faster reload (-0.5s)',40,()=>reload=Math.max(1,reload-.5)],
+
+['Better engine (+30 speed)',20,()=>speed+=30]
+
+]){
+
+let b=document.createElement('button');
+
+b.textContent=name+' · '+cost+' coins';
+
+b.disabled=coins<cost||(name.startsWith('Faster')&&reload<=1);
+
+b.onclick=()=>{
+
+if(coins>=cost){
+
+coins-=cost;
+
+fn();
+
+upgrades()
+
+}
+
+};
+
+shop.append(b)
+
+}
+
+let b=document.createElement('button');
+
+b.textContent='Next Battle';
+
+b.onclick=()=>{
+
+level++;
+
+round()
+
+};
+
+shop.append(b)
+
+}
+
+function loop(now){
+
+let dt=Math.min(.05,(now-last)/1000||0);
+
+last=now;
+
+if(state==='play'){
+
+cool=Math.max(0,cool-dt);
+
+x=Math.max(20,Math.min(620,x+((keys.right?1:0)-(keys.left?1:0))*speed*dt));
+
+if(keys.fire&&cool<=0){
+
+shots.push({x,y:330});
+
+cool=reload
+
+}
+
+spawn-=dt;
+
+if(spawn<=0){
+
+enemies.push({x:25+Math.random()*590,y:85});
+
+spawn=Math.max(1.1,2.5-level*.12)
+
+}
+
+for(let e of enemies)
+
+e.y+=(23+level*3)*dt;
+
+for(let e of enemies)
+
+if(e.y>350&&!e.dead){
+
+e.dead=true;
+
+hp--
+
+}
+
+for(let s of shots){
+
+s.y-=340*dt;
+
+for(let e of enemies)
+
+if(!e.dead&&!s.dead&&Math.abs(s.x-e.x)<20&&Math.abs(s.y-e.y)<20){
+
+e.dead=true;
+
+s.dead=true;
+
+coins+=10
+
+}
+
+if(!s.dead&&s.y<=64&&s.x>=210&&s.x<=430){
+
+base=Math.max(0,base-damage);
+
+s.dead=true
+
+}
+
+}
+
+shots=shots.filter(s=>!s.dead&&s.y>0);
+
+enemies=enemies.filter(e=>!e.dead);
+
+if(base<=0){
+
+state='win';
+
+coins+=30;
+
+upgrades()
+
+}else if(hp<=0)
+
+state='lose'
+
+}
+
+g.clearRect(0,0,640,400);
+
+g.fillStyle='#425740';
+
+g.fillRect(0,0,640,400);
+
+g.strokeStyle='#52674d';
+
+for(let i=0;i<640;i+=40){
+
+g.beginPath();
+
+g.moveTo(i,0);
+
+g.lineTo(i,400);
+
+g.stroke()
+
+}
+
+g.fillStyle='#8b7060';
+
+g.fillRect(210,12,220,52);
+
+g.fillStyle='#53463d';
+
+for(let i=220;i<430;i+=50)
+
+g.fillRect(i,18,30,22);
+
+g.fillStyle='#111';
+
+g.fillRect(210,69,220,8);
+
+g.fillStyle='#f26c58';
+
+g.fillRect(210,69,220*base/baseMax,8);
+
+g.fillStyle='white';
+
+g.font='bold 15px system-ui';
+
+g.textAlign='center';
+
+g.fillText('ENEMY BASE '+base+'/'+baseMax,320,54);
+
+for(let e of enemies)
+
+tank(e.x,e.y,'#bd6553',true);
+
+tank(x,355,'#83c76a');
+
+g.fillStyle='#ffe18a';
+
+for(let s of shots)
+
+g.fillRect(s.x-3,s.y-8,6,16);
+
+if(state!=='play'){
+
+g.fillStyle='#0009';
+
+g.fillRect(0,145,640,100);
+
+g.fillStyle='white';
+
+g.font='bold 36px system-ui';
+
+g.fillText(state==='win'?'VICTORY!':'GAME OVER',320,205)
+
+}
+
+status.textContent=`Battle ${level} | Armor ${Math.max(0,hp)}/${maxHp} | Coins ${coins} | ${cool>0?'Reload: '+cool.toFixed(1)+'s':'Ready to fire!'}`;
+
+requestAnimationFrame(loop)
+
+}
+
+for(let k of ['left','right','fire']){
+
+let b=document.getElementById(k);
+
+b.onpointerdown=e=>{
+
+e.preventDefault();
+
+b.setPointerCapture(e.pointerId);
+
+keys[k]=true
+
+};
+
+b.onpointerup=b.onpointercancel=b.onlostpointercapture=()=>keys[k]=false
+
+}
+
+const map={
+
+ArrowLeft:'left',
+
+ArrowRight:'right',
+
+' ':'fire'
+
+};
+
+onkeydown=e=>{
+
+if(map[e.key]&&e.target.tagName!=='BUTTON'){
+
+e.preventDefault();
+
+keys[map[e.key]]=true
+
+}
+
+};
+
+onkeyup=e=>{
+
+if(map[e.key])
+
+keys[map[e.key]]=false
+
+};
+
+onblur=()=>keys={};
+
+document.getElementById('restart').onclick=start;
+
+start();
+
+requestAnimationFrame(loop);
+
+</script>
+
+</html>
